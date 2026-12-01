@@ -2,7 +2,10 @@
 
 Run with a real model (needs ANTHROPIC_API_KEY and network access):
 
-    python -m evolve.loop --rounds 4
+    python -m evolve.loop --agent-model claude-haiku-5-5 --optimizer-model claude-opus-5-5
+
+With --objective cost, resolved runs that waste turns are diagnosed too, and a patch
+must also lower mean tokens per task. Use this when accuracy is already saturated.
 
 Every run writes traces, candidates, accepted harness versions and a JSONL log
 of every gate decision to runs/<timestamp>/.
@@ -56,6 +59,9 @@ def evolve(
     tasks_dir: Path = TASKS_DIR,
     runs_dir: Path = REPO_ROOT / "runs",
     token_cap_multiplier: float = 2.0,
+    objective: str = "accuracy",
+    repeats: int = 1,
+    workers: int = 1,
     run_name: str | None = None,
     log: Callable[[str], None] = print,
 ) -> Summary:
@@ -66,7 +72,8 @@ def evolve(
     shutil.copytree(seed_dir, current, ignore=shutil.ignore_patterns("__pycache__"))
 
     dev, val, test = (load_split(s, tasks_dir) for s in ("dev", "val", "test"))
-    val_score, val_traces = evaluate(current, val, model_factory)
+    runs = {"repeats": repeats, "workers": workers}
+    val_score, val_traces = evaluate(current, val, model_factory, **runs)
     # The budget is fixed from the seed so it cannot creep up round after round.
     # It is based on what a *successful* run costs: failed runs that quit early are
     # cheap, and averaging them in would punish patches that make the agent do the work.
@@ -78,9 +85,9 @@ def evolve(
         log(f"\n=== round {r} ===")
 
         # Stage 1: diagnose on dev.
-        dev_score, dev_traces = evaluate(current, dev, model_factory)
+        dev_score, dev_traces = evaluate(current, dev, model_factory, **runs)
         _write_jsonl(run_dir / f"round{r}_dev_traces.jsonl", [t.to_dict() for t in dev_traces])
-        findings = diagnose(dev_traces)
+        findings = diagnose(dev_traces, include_waste=objective == "cost")
         log(f"dev: {dev_score}")
         for finding in findings:
             log(f"  finding: {_describe(finding)}")
@@ -112,6 +119,8 @@ def evolve(
             model_factory,
             baseline_score=val_score,
             token_cap=token_cap,
+            objective=objective,
+            **runs,
         )
         for check in gate.checks:
             log(f"  {'pass' if check.passed else 'FAIL'}  {check.name:<14} {check.detail}")
@@ -139,8 +148,8 @@ def evolve(
 
     # Held-out test split: touched only once, at the very end.
     summary.final_harness = current
-    summary.seed_test, _ = evaluate(seed_dir, test, model_factory)
-    summary.final_test, _ = evaluate(current, test, model_factory)
+    summary.seed_test, _ = evaluate(seed_dir, test, model_factory, **runs)
+    summary.final_test, _ = evaluate(current, test, model_factory, **runs)
     log(f"\nheld-out test: seed {summary.seed_test}  ->  evolved {summary.final_test}")
     log(f"run saved to {run_dir}")
     return summary
@@ -182,11 +191,24 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rounds", type=int, default=4)
-    parser.add_argument("--optimizer-model", default=None, help="defaults to HARNESS_MODEL")
+    parser.add_argument("--agent-model", default=None, help="frozen agent; default HARNESS_MODEL")
+    parser.add_argument("--optimizer-model", default=None, help="default HARNESS_MODEL")
+    parser.add_argument("--objective", choices=["accuracy", "cost"], default="accuracy")
+    parser.add_argument("--repeats", type=int, default=1, help="runs per task, to reduce noise")
+    parser.add_argument("--workers", type=int, default=4, help="tasks run in parallel")
+    parser.add_argument("--run-name", default=None)
     args = parser.parse_args()
 
     optimizer = AnthropicModel(model=args.optimizer_model, max_tokens=8192)
-    summary = evolve(LLMProposer(optimizer), lambda task: AnthropicModel(), rounds=args.rounds)
+    summary = evolve(
+        LLMProposer(optimizer),
+        lambda task: AnthropicModel(model=args.agent_model),
+        rounds=args.rounds,
+        objective=args.objective,
+        repeats=args.repeats,
+        workers=args.workers,
+        run_name=args.run_name,
+    )
     print(format_summary(summary))
 
 

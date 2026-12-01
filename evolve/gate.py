@@ -5,7 +5,8 @@ Checks, cheapest first:
 2. compiles      the changed module is valid Python
 3. no_regression no validation task that passed before fails now, and the total does not drop
 4. token_cap     mean tokens per task stays under the budget
-5. executed      changed code actually ran, and every new function was called
+5. cheaper       (cost objective only) mean tokens per task go down
+6. executed      changed code actually ran, and every new function was called
 
 The gate is what stops the optimizer from shipping overfit, bloated or dead changes.
 """
@@ -15,7 +16,9 @@ from __future__ import annotations
 import ast
 import difflib
 import sys
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -32,7 +35,7 @@ class Score:
     resolved: int
     total: int
     mean_tokens: float
-    per_task: dict[str, bool]
+    per_task: dict[str, int]  # task id -> number of passing runs
 
     @property
     def rate(self) -> float:
@@ -72,10 +75,25 @@ class GateResult:
 
 
 def evaluate(
-    harness_dir: Path, tasks: list[Task], model_factory: ModelFactory
+    harness_dir: Path,
+    tasks: list[Task],
+    model_factory: ModelFactory,
+    *,
+    repeats: int = 1,
+    workers: int = 1,
 ) -> tuple[Score, list[Trace]]:
+    """Run every task `repeats` times. Real models are stochastic; repeats reduce noise."""
     harness = load_harness(harness_dir)
-    traces = [run_task(task, model_factory(task), harness) for task in tasks]
+    jobs = [task for task in tasks for _ in range(repeats)]
+
+    def run(task: Task) -> Trace:
+        return run_task(task, model_factory(task), harness)
+
+    if workers > 1:
+        with ThreadPoolExecutor(workers) as pool:
+            traces = list(pool.map(run, jobs))
+    else:
+        traces = [run(task) for task in jobs]
     return _score(traces), traces
 
 
@@ -87,6 +105,9 @@ def run_gate(
     *,
     baseline_score: Score,
     token_cap: float,
+    objective: str = "accuracy",
+    repeats: int = 1,
+    workers: int = 1,
 ) -> GateResult:
     checks: list[Check] = []
 
@@ -117,10 +138,14 @@ def run_gate(
 
     # Evaluate the candidate while recording which lines of the changed module run.
     hits: set[int] = set()
-    candidate, traces = _traced_evaluate(candidate_dir, tasks, model_factory, module_file, hits)
+    candidate, traces = _traced_evaluate(
+        candidate_dir, tasks, model_factory, module_file, hits, repeats=repeats, workers=workers
+    )
 
     # 3. no regression
-    regressed = [t for t, ok in baseline_score.per_task.items() if ok and not candidate.per_task[t]]
+    regressed = [
+        t for t, passes in baseline_score.per_task.items() if candidate.per_task.get(t, 0) < passes
+    ]
     no_regression = not regressed and candidate.resolved >= baseline_score.resolved
     detail = f"val {baseline_score.resolved}/{baseline_score.total} -> "
     detail += f"{candidate.resolved}/{candidate.total}"
@@ -138,7 +163,19 @@ def run_gate(
         )
     )
 
-    # 5. executed
+    # 5. cheaper (cost objective only)
+    if objective == "cost":
+        saving = 1 - candidate.mean_tokens / baseline_score.mean_tokens
+        checks.append(
+            Check(
+                "cheaper",
+                saving > 0,
+                f"mean {baseline_score.mean_tokens:,.0f} -> {candidate.mean_tokens:,.0f} "
+                f"tok/task ({saving:+.0%} saved)",
+            )
+        )
+
+    # 6. executed
     changed_lines = _changed_lines(old_source, new_source)
     dead_functions = [
         name
@@ -161,11 +198,18 @@ def _score(traces: list[Trace]) -> Score:
         resolved=sum(t.resolved for t in traces),
         total=total,
         mean_tokens=sum(t.tokens for t in traces) / total if total else 0.0,
-        per_task={t.task_id: t.resolved for t in traces},
+        per_task=_passes_per_task(traces),
     )
 
 
-def _traced_evaluate(harness_dir, tasks, model_factory, module_file, hits):
+def _passes_per_task(traces: list[Trace]) -> dict[str, int]:
+    passes: dict[str, int] = {}
+    for trace in traces:
+        passes[trace.task_id] = passes.get(trace.task_id, 0) + int(trace.resolved)
+    return passes
+
+
+def _traced_evaluate(harness_dir, tasks, model_factory, module_file, hits, **kwargs):
     watched = str(module_file.resolve())
 
     def global_tracer(frame, event, arg):
@@ -179,12 +223,15 @@ def _traced_evaluate(harness_dir, tasks, model_factory, module_file, hits):
 
         return local_tracer
 
+    # Worker threads need their own tracer, set via threading.settrace.
     previous = sys.gettrace()
     sys.settrace(global_tracer)
+    threading.settrace(global_tracer)
     try:
-        return evaluate(harness_dir, tasks, model_factory)
+        return evaluate(harness_dir, tasks, model_factory, **kwargs)
     finally:
         sys.settrace(previous)
+        threading.settrace(None)
 
 
 def _changed_files(a: Path, b: Path) -> list[str]:
