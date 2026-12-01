@@ -15,6 +15,8 @@ class Step:
     action: dict
     observation: str
     tokens: int
+    # What the model actually said, if its adapter reports it (see runtime.models.Model).
+    reply: str | list | None = None
 
 
 @dataclass
