@@ -34,7 +34,9 @@ class AnthropicModel:
 
     API_URL = "https://api.anthropic.com/v1/messages"
 
-    def __init__(self, model: str | None = None, api_key: str | None = None, max_tokens: int = 4096):
+    def __init__(
+        self, model: str | None = None, api_key: str | None = None, max_tokens: int = 4096
+    ):
         self.model = model or os.environ.get("HARNESS_MODEL", "claude-sonnet-5-5")
         self.api_key = api_key or os.environ["ANTHROPIC_API_KEY"]
         self.max_tokens = max_tokens

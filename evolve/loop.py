@@ -186,9 +186,7 @@ def main() -> None:
     args = parser.parse_args()
 
     optimizer = AnthropicModel(model=args.optimizer_model, max_tokens=8192)
-    summary = evolve(
-        LLMProposer(optimizer), lambda task: AnthropicModel(), rounds=args.rounds
-    )
+    summary = evolve(LLMProposer(optimizer), lambda task: AnthropicModel(), rounds=args.rounds)
     print(format_summary(summary))
 
 
