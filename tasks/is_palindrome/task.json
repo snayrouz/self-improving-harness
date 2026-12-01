@@ -1,0 +1,4 @@
+{
+  "prompt": "In text.py, `is_palindrome(s)` should ignore case and non-alphanumeric characters, but 'Racecar' returns False. Fix the bug.",
+  "module": "text.py"
+}

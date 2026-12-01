@@ -1,0 +1,4 @@
+{
+  "prompt": "In fizz.py, `fizzbuzz(n)` returns 'Fizz' for 15 instead of 'FizzBuzz'. Fix the bug.",
+  "module": "fizz.py"
+}

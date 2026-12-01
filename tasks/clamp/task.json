@@ -1,0 +1,4 @@
+{
+  "prompt": "In numbers_.py, `clamp(x, lo, hi)` should limit x to the range [lo, hi], but returns wrong values. Fix the bug.",
+  "module": "numbers_.py"
+}

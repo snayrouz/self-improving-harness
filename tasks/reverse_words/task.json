@@ -1,0 +1,4 @@
+{
+  "prompt": "In sentences.py, `reverse_words(text)` should reverse word order, but it reverses every character. Fix the bug.",
+  "module": "sentences.py"
+}

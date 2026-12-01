@@ -1,0 +1,4 @@
+{
+  "prompt": "In middle.py, `median(xs)` is wrong for lists with an even number of elements. Fix the bug.",
+  "module": "middle.py"
+}
