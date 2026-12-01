@@ -1,0 +1,15 @@
+# Tool configuration only. The project has no runtime dependencies beyond the
+# Python standard library; dev tools are listed in requirements-dev.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# Task repos contain intentionally buggy code.
+extend-exclude = ["tasks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
