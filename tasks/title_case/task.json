@@ -1,0 +1,4 @@
+{
+  "prompt": "In titles.py, `title_case(text)` only capitalizes the first word. Fix the bug.",
+  "module": "titles.py"
+}

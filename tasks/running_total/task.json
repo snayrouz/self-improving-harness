@@ -1,0 +1,4 @@
+{
+  "prompt": "In totals.py, `running_total(xs)` leaves out the first element. Fix the bug.",
+  "module": "totals.py"
+}

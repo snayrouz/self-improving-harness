@@ -1,0 +1,4 @@
+{
+  "prompt": "In primes.py, `is_prime(n)` says 1 is prime and misses that 9 is not. Fix the bug.",
+  "module": "primes.py"
+}

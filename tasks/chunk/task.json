@@ -1,0 +1,4 @@
+{
+  "prompt": "In batching.py, `chunk(items, size)` drops the last partial chunk. Fix the bug.",
+  "module": "batching.py"
+}

@@ -1,0 +1,4 @@
+{
+  "prompt": "In roman.py, `roman_to_int(s)` gets 'IV' and 'XC' wrong. Fix the bug.",
+  "module": "roman.py"
+}

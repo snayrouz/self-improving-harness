@@ -1,0 +1,4 @@
+{
+  "prompt": "In ranking.py, `second_largest(xs)` returns the largest value again when it appears twice. Fix the bug.",
+  "module": "ranking.py"
+}
