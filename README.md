@@ -87,26 +87,25 @@ python scripts/compare_harnesses.py claude-haiku-5-5 5 \
 
 ## Results so far
 
-Full write-up, mistakes included: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). With
-Claude Haiku 5.5 as the agent and Claude Opus 5.5 as the optimizer:
+The main result is a pre-registered experiment: protocol in
+[docs/PROTOCOL.md](docs/PROTOCOL.md), committed before any run; results in
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md#5-pre-registered-experiment). Agent: Haiku
+5.5. Optimizer: Opus 5.5. 24 tasks.
 
-- **The toy tasks are too easy.** The seed harness already solves all 12, so the loop
-  targets wasted turns instead.
-- **The gate threw out a good patch.** Opus found a fix that roughly halves wasted
-  turns, but 8 validation runs were too few to see it through the noise. Over 60
-  paired runs it holds up: 29 to 14 wasted turns, p = 0.047.
-- **Most of the waste was the harness's fault.** The seed asks for JSON in the reply
-  text. With native tool calling, used the standard way, wasted turns fell to 0 in 60
-  runs. With native tools but an explicit `finish` tool, cost rose 2.7x.
-- **Some "empty replies" were API refusals.** The harness now checks the stop reason
-  and ends the run instead of retrying a refused conversation.
+| Arm | Pre-registered criterion | Result |
+|---|---|---|
+| Treatment: text harness | Accept a change that cuts wasted turns on held-out tasks (p ≤ 0.05) | Not met: 3 patches proposed, all rejected |
+| Control: native tool harness | Change nothing | Met: nothing to fix, nothing changed |
 
-| Harness (Haiku 5.5, 60 runs each) | Solved | Wasted turns | Est. tokens/task |
-|---|---|---|---|
-| Seed (JSON in text) | 59/60 | 29 | 1,930 |
-| Seed + Opus patch | 60/60 | 14 | 1,998 |
-| Native tools, explicit `finish` | 60/60 | 126 | 5,172 |
-| Native tools, text reply means done | 60/60 | 0 | 2,195 |
+An exploratory check found none of the rejected patches was a detectable improvement on
+held-out tasks either. Meanwhile, the same harness measured twice (40 runs each) varied
+by 8% in tokens and by half in wasted turns, purely by chance. Every candidate's apparent
+saving was within that noise.
+
+Earlier, smaller experiments (sections 1–4 of EXPERIMENTS.md) found and fixed several
+harness problems along the way: API refusals that looked like empty replies, a JSON-in-text
+protocol that native tool calling removes, and a gate that compared noisy numbers with
+no margin.
 
 The optimizer reads failing traces and proposes a full replacement for one module,
 using the prompt in [`evolve/propose.py`](evolve/propose.py). Every run writes traces,
@@ -127,7 +126,7 @@ evolve/             the outer loop
   gate.py           scope, compiles, no regression, token cap, changed code ran
   loop.py           diagnose -> propose -> validate -> deploy, with logs
   demo.py           offline demo
-tasks/              12 toy bug-fix tasks split into dev / val / test
+tasks/              24 toy bug-fix tasks split into dev / val / test (8 each)
 examples/patches/   the hand-written patches the demo replays, and one written by Opus
 examples/harness_native_tools/   the seed harness using the API's native tool calling
 scripts/            compare_harnesses.py: paired comparisons with a permutation test
@@ -154,8 +153,8 @@ and the design decisions behind it.
 
 ## Limitations
 
-- 12 toy tasks, four per split. That's enough to see the mechanics, not to measure
-  anything with confidence. The paper itself used 60 tasks and has wide error bars.
+- 24 toy tasks, eight per split. The agent solves nearly all of them, so the
+  experiments test wasted turns, not accuracy. The paper itself used 60 tasks.
 - The path checks and command allow-list in `harness/actions.py` keep an honest
   agent in its workspace. They are **not** a security sandbox. Run agents that execute
   model-written code in a container.
