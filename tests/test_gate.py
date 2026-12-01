@@ -73,3 +73,44 @@ def test_extra_files_fail_scope(tmp_path, val):
     )
     assert not result.accepted
     assert result.reason.startswith("scope")
+
+
+def test_cost_objective_requires_savings(tmp_path, val):
+    tasks, baseline = val
+    source = (PATCHES / "context_bloat.py").read_text()
+    candidate = materialize(Proposal("context", source, "t"), SEED, tmp_path / "candidate")
+    result = run_gate(
+        SEED,
+        candidate,
+        tasks,
+        demo_model_factory,
+        baseline_score=baseline,
+        token_cap=1e9,
+        objective="cost",
+    )
+    assert not result.accepted
+    assert result.reason.startswith("cheaper")
+
+
+def test_repeats_and_workers(val):
+    tasks, _ = val
+    score, traces = evaluate(SEED, tasks, demo_model_factory, repeats=2, workers=4)
+    assert score.total == 2 * len(tasks)
+    assert sum(score.per_task.values()) == score.resolved
+    assert len(traces) == score.total
+
+
+def test_execution_tracing_works_across_threads(tmp_path, val):
+    tasks, baseline = val
+    source = (PATCHES / "verify_pre_stop.py").read_text()
+    candidate = materialize(Proposal("verify", source, "t"), SEED, tmp_path / "candidate")
+    result = run_gate(
+        SEED,
+        candidate,
+        tasks,
+        demo_model_factory,
+        baseline_score=baseline,
+        token_cap=1e9,
+        workers=4,
+    )
+    assert result.accepted, result.reason

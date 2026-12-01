@@ -69,9 +69,17 @@ mechanics working, not a real-world gain. For real numbers, run with a real mode
 
 ```bash
 export ANTHROPIC_API_KEY=...
-export HARNESS_MODEL=claude-sonnet-5-5   # the frozen agent model
-python -m evolve.loop --rounds 4 --optimizer-model claude-opus-5-5
+python -m evolve.loop --agent-model claude-haiku-5-5 --optimizer-model claude-opus-5-5 \
+    --objective cost --repeats 2 --rounds 3
 ```
+
+`--objective cost` is for when the agent already solves the tasks: the loop then
+targets wasted turns and a patch must lower tokens per task. `--repeats` reruns each
+task to reduce noise from stochastic models.
+
+**Results so far are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).** In short: modern
+models solve all 12 toy tasks, Opus 5.5 found a patch that halves wasted turns, and
+the gate rejected it because 8 runs were too few to see the saving through the noise.
 
 The optimizer reads failing traces and proposes a full replacement for one module,
 using the prompt in [`evolve/propose.py`](evolve/propose.py). Every run writes traces,
