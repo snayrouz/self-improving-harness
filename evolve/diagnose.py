@@ -24,6 +24,16 @@ CATEGORIES: dict[str, tuple[str | None, bool, str]] = {
     "wrong_fix": (None, False, "The agent edited code but hidden tests still fail."),
 }
 
+# Waste in runs that still succeeded. Only used when optimizing for cost.
+WASTE_CATEGORIES: dict[str, tuple[str, str]] = {
+    "invalid_action": (
+        "actions",
+        "The model replied without a valid JSON action, and the turn was wasted.",
+    ),
+    "tool_errors": ("actions", "Tool calls returned errors, and those turns were wasted."),
+    "loop": ("control", "The agent repeated the same action three or more times in a row."),
+}
+
 
 @dataclass
 class Finding:
@@ -56,17 +66,45 @@ def classify(trace: Trace) -> str | None:
     return "wrong_fix"
 
 
-def diagnose(traces: list[Trace]) -> list[Finding]:
-    """Cluster failures, most frequent first. Harness bugs sort before model limits on ties."""
+def classify_waste(trace: Trace) -> str | None:
+    """For a resolved run, return the main way it wasted turns, or None if it was clean."""
+    if _longest_repeat(trace) >= 3:
+        return "loop"
+    if any(step["action"].get("tool") == "invalid" for step in trace.steps):
+        return "invalid_action"
+    if sum(step["observation"].startswith("ERROR") for step in trace.steps) >= 1:
+        return "tool_errors"
+    return None
+
+
+def wasted_turns(trace: Trace) -> int:
+    return sum(step["observation"].startswith("ERROR") for step in trace.steps)
+
+
+def diagnose(traces: list[Trace], include_waste: bool = False) -> list[Finding]:
+    """Cluster failures, most frequent first. Harness bugs sort before model limits on ties.
+
+    With include_waste, resolved runs that wasted turns are clustered too, so the
+    loop has something to fix when accuracy is already saturated.
+    """
     groups: dict[str, list[Trace]] = defaultdict(list)
     for trace in traces:
         category = classify(trace)
+        if category is None and include_waste and trace.resolved:
+            waste = classify_waste(trace)
+            category = f"waste:{waste}" if waste else None
         if category:
             groups[category].append(trace)
 
     findings = []
     for category, members in groups.items():
-        module, harness_bug, description = CATEGORIES[category]
+        if category.startswith("waste:"):
+            module, description = WASTE_CATEGORIES[category.removeprefix("waste:")]
+            turns = sum(wasted_turns(t) for t in members)
+            description = f"{description} ({turns} wasted turns across {len(members)} runs)"
+            harness_bug = True
+        else:
+            module, harness_bug, description = CATEGORIES[category]
         findings.append(
             Finding(
                 category=category,
@@ -81,12 +119,21 @@ def diagnose(traces: list[Trace]) -> list[Finding]:
     return findings
 
 
-def summarize(trace: Trace, last_n: int = 4) -> str:
-    """A compact view of how a trace ended, for humans and for the proposer prompt."""
+def summarize(trace: Trace, window: int = 4) -> str:
+    """A compact view of a trace for humans and for the proposer prompt.
+
+    Shows the steps around the first error if there is one, otherwise how it ended.
+    """
     lines = [f"task={trace.task_id} exit={trace.exit_reason} turns={trace.turns}"]
-    for step in trace.steps[-last_n:]:
+    errors = [i for i, s in enumerate(trace.steps) if s["observation"].startswith("ERROR")]
+    if errors:
+        start = max(0, errors[0] - 2)
+        steps = trace.steps[start : start + window]
+    else:
+        steps = trace.steps[-window:]
+    for step in steps:
         observation = step["observation"].replace("\n", " ")[:160]
-        lines.append(f"  turn {step['turn']}: {json.dumps(step['action'])[:160]} -> {observation}")
+        lines.append(f"  turn {step['turn']}: {json.dumps(step['action'])[:240]} -> {observation}")
     return "\n".join(lines)
 
 
