@@ -1,0 +1,53 @@
+seed harness on val: 24/24 (100%), 2,033 tok/task  (token cap 4,067/task)
+
+=== round 1 ===
+dev: 24/24 (100%), 1,748 tok/task
+  finding: waste:invalid_action x7 -> actions: is_palindrome, is_palindrome, to_fahrenheit, to_fahrenheit, to_fahrenheit, is_prime, chunk
+proposal: [actions] address waste:invalid_action
+  pass  scope          changed: actions.py
+  pass  compiles       ok
+  pass  no_regression  val 24/24 -> 24/24
+  pass  token_cap      mean 1,895 tok/task vs cap 4,067
+  FAIL  fewer_wasted   wasted turns/run 0.25 -> 0.25, one-sided p = 0.688
+  pass  no_cost_increase tokens/task 2,033 -> 1,895, one-sided p(increase) = 0.875
+  pass  executed       13/38 changed lines ran
+  REJECTED  fewer_wasted: wasted turns/run 0.25 -> 0.25, one-sided p = 0.688
+
+=== round 2 ===
+dev: 24/24 (100%), 1,841 tok/task
+  finding: waste:invalid_action x5 -> actions: clamp, to_fahrenheit, is_prime, is_prime, chunk
+proposal: [actions] address waste:invalid_action
+  pass  scope          changed: actions.py
+  pass  compiles       ok
+  pass  no_regression  val 24/24 -> 24/24
+  pass  token_cap      mean 1,826 tok/task vs cap 4,067
+  FAIL  fewer_wasted   wasted turns/run 0.25 -> 0.17, one-sided p = 0.312
+  pass  no_cost_increase tokens/task 2,033 -> 1,826, one-sided p(increase) = 0.863
+  pass  executed       13/28 changed lines ran
+  REJECTED  fewer_wasted: wasted turns/run 0.25 -> 0.17, one-sided p = 0.312
+
+=== round 3 ===
+dev: 24/24 (100%), 1,677 tok/task
+  finding: waste:invalid_action x5 -> actions: mean, clamp, clamp, to_fahrenheit, chunk
+proposal: [actions] address waste:invalid_action
+  pass  scope          changed: actions.py
+  pass  compiles       ok
+  pass  no_regression  val 24/24 -> 24/24
+  pass  token_cap      mean 1,781 tok/task vs cap 4,067
+  FAIL  fewer_wasted   wasted turns/run 0.25 -> 0.21, one-sided p = 0.500
+  pass  no_cost_increase tokens/task 2,033 -> 1,781, one-sided p(increase) = 0.961
+  pass  executed       13/33 changed lines ran
+  REJECTED  fewer_wasted: wasted turns/run 0.25 -> 0.21, one-sided p = 0.500
+
+held-out test: seed 40/40 (100%), 2,104 tok/task  ->  evolved 40/40 (100%), 1,930 tok/task
+run saved to /home/claude/self-improving-harness/runs/prereg-treatment
+
+round  module    result    reason
+-----  --------  --------  ------
+1      actions   rejected  fewer_wasted: wasted turns/run 0.25 -> 0.25, one-sided p = 0.688
+2      actions   rejected  fewer_wasted: wasted turns/run 0.25 -> 0.17, one-sided p = 0.312
+3      actions   rejected  fewer_wasted: wasted turns/run 0.25 -> 0.21, one-sided p = 0.500
+
+held-out test, seed harness:    40/40 (100%), 2,104 tok/task
+held-out test, evolved harness: 40/40 (100%), 1,930 tok/task
+treatment exit 0

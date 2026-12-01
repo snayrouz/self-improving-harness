@@ -1,0 +1,15 @@
+seed harness on val: 24/24 (100%), 2,113 tok/task  (token cap 4,227/task)
+
+=== round 1 ===
+dev: 24/24 (100%), 2,285 tok/task
+no proposal (nothing fixable in the harness); stopping
+
+held-out test: seed 40/40 (100%), 2,317 tok/task  ->  evolved 40/40 (100%), 2,191 tok/task
+run saved to /home/claude/self-improving-harness/runs/prereg-control-rerun
+
+round  module    result    reason
+-----  --------  --------  ------
+
+held-out test, seed harness:    40/40 (100%), 2,317 tok/task
+held-out test, evolved harness: 40/40 (100%), 2,191 tok/task
+control exit 0

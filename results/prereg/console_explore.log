@@ -1,0 +1,8 @@
+seed 40/40 (100%), 2,032 tok/task refused 0 waste/run 0.25
+r1 40/40 (100%), 1,962 tok/task refused 0 waste/run 0.15
+r2 40/40 (100%), 1,923 tok/task refused 0 waste/run 0.25
+r3 40/40 (100%), 1,903 tok/task refused 0 waste/run 0.175
+r1 waste p(less) 0.25 tasks better/worse 2 1 | tokens p(two-sided) 0.5234 tasks cheaper/dearer 4 4
+r2 waste p(less) 0.5938 tasks better/worse 2 3 | tokens p(two-sided) 0.5391 tasks cheaper/dearer 6 2
+r3 waste p(less) 0.4219 tasks better/worse 3 3 | tokens p(two-sided) 0.3281 tasks cheaper/dearer 6 2
+explore exit 0
