@@ -80,3 +80,68 @@ The round 3 patch is in
   decision lives in `runtime/agent.py`, which the optimizer is not allowed to edit.
 - **Small samples.** These runs use 12 toy tasks and one agent model. They show the
   mechanics and the pitfalls, not a general result.
+
+## 4. Rerun after fixing three harness bugs
+
+A reviewer's questions sent me back to the traces, and they turned up three problems
+in my own harness:
+
+1. **Refusals looked like empty replies.** The "eight empty replies in a row" in
+   experiment 1 were API responses with `stop_reason: "refusal"` and no content.
+   Replaying that conversation gave a refusal 3 times out of 3, and the harness kept
+   retrying it until the turn limit. It now ends the run with `exit_reason: "refusal"`.
+   I don't know what triggered these refusals on routine bug fixes. They were rare: a
+   handful of runs out of several hundred.
+2. **History was replayed wrongly.** A reply the harness couldn't parse was replayed to
+   the model as `{"tool": "invalid", ...}`, an action it never took. The seed harness
+   now replays the model's actual words.
+3. **No native tool calling.** The harness asked for JSON written inside the reply text.
+   [`examples/harness_native_tools`](../examples/harness_native_tools) uses the API's
+   tool-use feature instead, with the standard convention that a reply with no tool
+   call means "done" (still subject to the verify check).
+
+Then all five variants ran on all 12 tasks, 5 times each (60 runs per harness), with
+Haiku 5.5:
+
+```bash
+python scripts/compare_harnesses.py claude-haiku-5-5 5 \
+    original=runs/haiku55-cost-1/harness_v0 fixed=harness \
+    fixed_opus=<fixed harness + examples/patches/actions_recover_invalid_opus.py> \
+    native_explicit=<native harness with the seed's control.py> \
+    native=examples/harness_native_tools
+```
+
+| Harness | Solved | Mean tokens/task | Median | Wasted turns | Runs with waste | Refusals |
+|---|---|---|---|---|---|---|
+| Original seed | 59/60 | 1,930 | 1,668 | 29 | 25 | 2 |
+| Fixed history replay | 60/60 | 2,067 | 1,894 | 25 | 22 | 0 |
+| Fixed + Opus patch | 60/60 | 1,998 | 1,863 | 14 | 14 | 0 |
+| Native tools, explicit `finish` tool | 60/60 | 5,172 | 5,238 | 126 | 47 | 0 |
+| Native tools, text reply means done | 60/60 | 2,195 | 2,260 | **0** | **0** | 0 |
+
+Paired against the original, task by task (exact sign-flip permutation test, 12 tasks):
+
+| Harness | Wasted turns: tasks better / worse, p | Tokens: tasks better / worse, p |
+|---|---|---|
+| Fixed history replay | 7 / 4, p = 0.74 | 4 / 8, p = 0.46 |
+| Fixed + Opus patch | 6 / 1, p = 0.047 | 5 / 6, p = 0.69 |
+| Native, explicit `finish` | 2 / 10, p = 0.003 | 0 / 12, p = 0.0005 |
+| Native, text means done | 8 / 0, p = 0.008 | 5 / 7, p = 0.30 |
+
+Tokens are this harness's own estimate (about four characters per token, tool schemas
+included in every native prompt), not billed usage.
+
+### What changed in the conclusions
+
+- **Native tool calling, used the standard way, removes the waste entirely:** 0 wasted
+  turns in 60 runs. Most of the waste in experiments 1–3 came from my text protocol,
+  not from the model.
+- **Interface conventions matter a lot.** The same native harness with an explicit
+  `finish` tool used 2.7x the tokens: the model signed off in text, as the API
+  convention expects, and the harness called that an error each time.
+- **Opus's patch effect replicated.** Wasted turns went from 29 to 14 again, now with
+  p = 0.047. As before, the token difference is not significant.
+- **The history-replay fix made no measurable difference** once refusals were handled.
+- **My diagnosis step misread refusals as model confusion.** The loop, and I, mistook
+  an API refusal for a model habit. Reading raw API responses, not just parsed actions,
+  is what caught it.
