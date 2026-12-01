@@ -57,10 +57,16 @@ class AnthropicModel:
         body = {"system": prompt["system"], "messages": prompt["messages"]}
         if prompt.get("tools"):
             body["tools"] = prompt["tools"]
-            content = self._post(body).get("content", [])
+        payload = self._post(body)
+        content = payload.get("content", [])
+        if payload.get("stop_reason") == "refusal":
+            # The API declined to respond. Retrying the same conversation refuses again.
+            self.last_reply = None
+            return {"tool": "refusal", "args": {}}
+        if prompt.get("tools"):
             self.last_reply = [_clean_block(b) for b in content if b.get("type") in _KEPT]
             return parse_native(content)
-        text = _text_of(self._post(body).get("content", []))
+        text = _text_of(content)
         self.last_reply = text
         return parse_action(text)
 

@@ -56,6 +56,14 @@ def load_harness(harness_dir: Path) -> SimpleNamespace:
     return SimpleNamespace(name=harness_dir.name, **modules)
 
 
+def _wants_to_finish(harness: SimpleNamespace, action: dict, state: State) -> bool:
+    """An explicit finish, or whatever the harness's optional control hook treats as one."""
+    if action.get("tool") == "finish":
+        return True
+    hook = getattr(harness.control, "treat_as_finish", None)
+    return bool(hook and hook(action, state))
+
+
 def estimate_tokens(obj: object) -> int:
     """Rough token count (about 4 characters per token). Consistent across models."""
     text = obj if isinstance(obj, str) else json.dumps(obj)
@@ -78,7 +86,14 @@ def run_task(task: Task, model: Model, harness: SimpleNamespace) -> Trace:
                 tokens = estimate_tokens(prompt) + estimate_tokens(action)
                 state.tokens += tokens
 
-                if action.get("tool") == "finish":
+                if action.get("tool") == "refusal":
+                    observation = "the API refused to respond"
+                    state.history.append(Step(state.turn, action, observation, tokens, reply))
+                    state.turn += 1
+                    exit_reason = "refusal"
+                    break
+
+                if _wants_to_finish(harness, action, state):
                     allowed, reason = harness.verify.pre_stop_check(state)
                     if allowed:
                         state.history.append(Step(state.turn, action, "finished", tokens, reply))

@@ -79,3 +79,47 @@ def test_agent_records_replies(seed_harness):
     trace = run_task(task, ReplyingModel((task.fix / task.module).read_text()), seed_harness)
     assert trace.resolved
     assert [s["reply"] for s in trace.steps] == ["Fixing it now.", "Done."]
+
+
+class RefusingModel:
+    last_reply = None
+
+    def next_action(self, prompt):
+        return {"tool": "refusal", "args": {}}
+
+
+def test_refusal_ends_the_run_instead_of_looping(seed_harness):
+    trace = run_task(load_task("sum_range"), RefusingModel(), seed_harness)
+    assert trace.exit_reason == "refusal"
+    assert trace.turns == 1
+
+
+class SummarizingModel:
+    """Writes the fix, then signs off in plain text, as native tool callers do."""
+
+    def __init__(self, fix):
+        self.fix = fix
+        self.turn = 0
+        self.last_reply = None
+
+    def next_action(self, prompt):
+        self.turn += 1
+        if self.turn == 1:
+            return {"tool": "write_file", "args": {"path": "ranges.py", "content": self.fix}}
+        return {"tool": "invalid", "args": {"raw": "Fixed: the range now includes b."}}
+
+
+def test_native_harness_treats_a_text_reply_as_finish():
+    task = load_task("sum_range")
+    trace = run_task(
+        task, SummarizingModel((task.fix / task.module).read_text()), load_harness(NATIVE)
+    )
+    assert trace.exit_reason == "finished"
+    assert trace.turns == 2
+    assert trace.resolved
+
+
+def test_text_harness_does_not(seed_harness):
+    task = load_task("sum_range")
+    trace = run_task(task, SummarizingModel((task.fix / task.module).read_text()), seed_harness)
+    assert trace.exit_reason == "turn_limit"

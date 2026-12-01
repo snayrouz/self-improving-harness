@@ -22,6 +22,7 @@ CATEGORIES: dict[str, tuple[str | None, bool, str]] = {
     "turn_limit": ("context", True, "The agent ran out of turns before finishing."),
     "tool_errors": ("actions", True, "Two or more tool calls returned errors."),
     "wrong_fix": (None, False, "The agent edited code but hidden tests still fail."),
+    "refusal": (None, False, "The API refused to respond; not something the harness can fix."),
 }
 
 # Waste in runs that still succeeded. Only used when optimizing for cost.
@@ -55,6 +56,8 @@ def classify(trace: Trace) -> str | None:
         return None
     if trace.exit_reason.startswith("harness_error"):
         return "harness_error"
+    if trace.exit_reason == "refusal":
+        return "refusal"
     if _longest_repeat(trace) >= 3:
         return "loop"
     if not trace.diff:
