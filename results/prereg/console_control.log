@@ -1,0 +1,41 @@
+seed harness on val: 24/24 (100%), 2,140 tok/task  (token cap 4,281/task)
+
+=== round 1 ===
+dev: 24/24 (100%), 2,241 tok/task
+  finding: waste:invalid_action x21 -> actions: sum_range, is_palindrome, is_palindrome, is_palindrome, mean, mean, mean, clamp, clamp, count_vowels, count_vowels, count_vowels, to_fahrenheit, to_fahrenheit, to_fahrenheit, is_prime, is_prime, is_prime, chunk, chunk, chunk
+proposal: [actions] address waste:invalid_action
+  FAIL  scope          changed: nothing
+  REJECTED  scope: changed: nothing
+
+=== round 2 ===
+dev: 24/24 (100%), 2,273 tok/task
+  finding: waste:invalid_action x20 -> actions: sum_range, sum_range, is_palindrome, mean, mean, mean, clamp, clamp, clamp, count_vowels, count_vowels, to_fahrenheit, to_fahrenheit, to_fahrenheit, is_prime, is_prime, is_prime, chunk, chunk, chunk
+proposal: [actions] address waste:invalid_action
+  pass  scope          changed: actions.py
+  pass  compiles       ok
+  pass  no_regression  val 24/24 -> 24/24
+  pass  token_cap      mean 2,152 tok/task vs cap 4,281
+  FAIL  fewer_wasted   wasted turns/run 0.00 -> 0.00, one-sided p = 1.000
+  pass  no_cost_increase tokens/task 2,140 -> 2,152, one-sided p(increase) = 0.391
+  pass  executed       2/8 changed lines ran
+  REJECTED  fewer_wasted: wasted turns/run 0.00 -> 0.00, one-sided p = 1.000
+
+=== round 3 ===
+dev: 24/24 (100%), 2,238 tok/task
+  finding: waste:invalid_action x21 -> actions: sum_range, is_palindrome, is_palindrome, is_palindrome, mean, mean, mean, clamp, clamp, count_vowels, count_vowels, count_vowels, to_fahrenheit, to_fahrenheit, to_fahrenheit, is_prime, is_prime, is_prime, chunk, chunk, chunk
+proposal: [actions] address waste:invalid_action
+  FAIL  scope          changed: nothing
+  REJECTED  scope: changed: nothing
+
+held-out test: seed 40/40 (100%), 2,241 tok/task  ->  evolved 40/40 (100%), 2,302 tok/task
+run saved to /home/claude/self-improving-harness/runs/prereg-control
+
+round  module    result    reason
+-----  --------  --------  ------
+1      actions   rejected  scope: changed: nothing
+2      actions   rejected  fewer_wasted: wasted turns/run 0.00 -> 0.00, one-sided p = 1.000
+3      actions   rejected  scope: changed: nothing
+
+held-out test, seed harness:    40/40 (100%), 2,241 tok/task
+held-out test, evolved harness: 40/40 (100%), 2,302 tok/task
+control exit 0

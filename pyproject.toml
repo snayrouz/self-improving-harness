@@ -4,8 +4,8 @@
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# Task repos contain intentionally buggy code.
-extend-exclude = ["tasks"]
+# Task repos contain intentionally buggy code; results/ holds model-written patches as-is.
+extend-exclude = ["tasks", "results"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
