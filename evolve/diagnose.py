@@ -73,7 +73,12 @@ def classify_waste(trace: Trace) -> str | None:
     """For a resolved run, return the main way it wasted turns, or None if it was clean."""
     if _longest_repeat(trace) >= 3:
         return "loop"
-    if any(step["action"].get("tool") == "invalid" for step in trace.steps):
+    # Judge by what the harness did with the step, not the action's label: a harness may
+    # accept an unparsed reply as a normal finish (the native tool-calling convention).
+    if any(
+        step["action"].get("tool") == "invalid" and step["observation"].startswith("ERROR")
+        for step in trace.steps
+    ):
         return "invalid_action"
     if sum(step["observation"].startswith("ERROR") for step in trace.steps) >= 1:
         return "tool_errors"
