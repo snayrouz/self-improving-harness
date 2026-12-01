@@ -159,6 +159,8 @@ python -m evolve.loop $COMMON --run-name prereg-treatment
 python -m evolve.loop $COMMON --seed examples/harness_native_tools --run-name prereg-control-rerun
 ```
 
+Raw artifacts (patches, gate logs, console output): [results/prereg](../results/prereg).
+
 ### Treatment arm: text harness
 
 Diagnosis flagged wasted turns from unparseable replies in every round. Opus proposed an
