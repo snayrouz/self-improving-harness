@@ -123,3 +123,28 @@ def test_text_harness_does_not(seed_harness):
     task = load_task("sum_range")
     trace = run_task(task, SummarizingModel((task.fix / task.module).read_text()), seed_harness)
     assert trace.exit_reason == "turn_limit"
+
+
+class RefuseOnceModelFactory:
+    """The first client refuses; the retry gets a client that fixes the bug."""
+
+    def __init__(self, fix):
+        self.fix = fix
+        self.calls = 0
+
+    def __call__(self, task):
+        self.calls += 1
+        if self.calls == 1:
+            return RefusingModel()
+        return ReplyingModel(self.fix)
+
+
+def test_evaluate_retries_a_refusal_once():
+    from evolve.gate import evaluate
+
+    task = load_task("sum_range")
+    factory = RefuseOnceModelFactory((task.fix / task.module).read_text())
+    score, traces = evaluate(REPO_ROOT / "harness", [task], factory)
+    assert factory.calls == 2
+    assert traces[0].exit_reason == "finished"
+    assert score.refused == 0 and score.resolved == 1

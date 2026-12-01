@@ -115,6 +115,7 @@ def demo_proposals() -> list[Proposal]:
 
 def run_demo(**kwargs):
     kwargs.setdefault("rounds", 4)
+    kwargs.setdefault("splits", ("demo_dev", "demo_val", "demo_test"))
     return evolve(ReplayProposer(demo_proposals()), demo_model_factory, **kwargs)
 
 

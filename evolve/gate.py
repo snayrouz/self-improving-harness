@@ -5,7 +5,10 @@ Checks, cheapest first:
 2. compiles      the changed module is valid Python
 3. no_regression no validation task that passed before fails now, and the total does not drop
 4. token_cap     mean tokens per task stays under the budget
-5. cheaper       (cost objective only) mean tokens per task go down
+5. cost objective only, paired task by task (see docs/PROTOCOL.md):
+   fewer_wasted      wasted turns go down, one-sided sign-flip p <= ALPHA
+   no_cost_increase  tokens do not go up significantly (one-sided p > ALPHA)
+   (and no_regression compares total solved runs, since per-task passes are noisy)
 6. executed      changed code actually ran, and every new function was called
 
 The gate is what stops the optimizer from shipping overfit, bloated or dead changes.
@@ -23,11 +26,17 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from evolve.propose import EDITABLE_MODULES
+from evolve.stats import paired_diffs, sign_flip_p
 from runtime.agent import Trace, load_harness, run_task
 from runtime.models import Model
 from runtime.tasks import Task
 
 ModelFactory = Callable[[Task], Model]
+ALPHA = 0.05
+
+
+def wasted_turns(trace: Trace) -> int:
+    return sum(step["observation"].startswith("ERROR") for step in trace.steps)
 
 
 @dataclass
@@ -36,6 +45,9 @@ class Score:
     total: int
     mean_tokens: float
     per_task: dict[str, int]  # task id -> number of passing runs
+    per_task_waste: dict[str, float] = field(default_factory=dict)  # mean wasted turns
+    per_task_tokens: dict[str, float] = field(default_factory=dict)  # mean tokens
+    refused: int = 0  # runs refused twice by the API, excluded from everything above
 
     @property
     def rate(self) -> float:
@@ -87,7 +99,10 @@ def evaluate(
     jobs = [task for task in tasks for _ in range(repeats)]
 
     def run(task: Task) -> Trace:
-        return run_task(task, model_factory(task), harness)
+        trace = run_task(task, model_factory(task), harness)
+        if trace.exit_reason == "refusal":  # retry once with a fresh client
+            trace = run_task(task, model_factory(task), harness)
+        return trace
 
     if workers > 1:
         with ThreadPoolExecutor(workers) as pool:
@@ -106,6 +121,7 @@ def run_gate(
     baseline_score: Score,
     token_cap: float,
     objective: str = "accuracy",
+    alpha: float = ALPHA,
     repeats: int = 1,
     workers: int = 1,
 ) -> GateResult:
@@ -143,9 +159,14 @@ def run_gate(
     )
 
     # 3. no regression
-    regressed = [
-        t for t, passes in baseline_score.per_task.items() if candidate.per_task.get(t, 0) < passes
-    ]
+    if objective == "cost":
+        regressed = []  # per-task pass counts are noisy; the protocol compares totals
+    else:
+        regressed = [
+            t
+            for t, passes in baseline_score.per_task.items()
+            if candidate.per_task.get(t, 0) < passes
+        ]
     no_regression = not regressed and candidate.resolved >= baseline_score.resolved
     detail = f"val {baseline_score.resolved}/{baseline_score.total} -> "
     detail += f"{candidate.resolved}/{candidate.total}"
@@ -163,15 +184,26 @@ def run_gate(
         )
     )
 
-    # 5. cheaper (cost objective only)
+    # 5. paired cost checks (cost objective only)
     if objective == "cost":
-        saving = 1 - candidate.mean_tokens / baseline_score.mean_tokens
+        waste = paired_diffs(baseline_score.per_task_waste, candidate.per_task_waste)
+        p_less = sign_flip_p(waste, "less")
         checks.append(
             Check(
-                "cheaper",
-                saving > 0,
-                f"mean {baseline_score.mean_tokens:,.0f} -> {candidate.mean_tokens:,.0f} "
-                f"tok/task ({saving:+.0%} saved)",
+                "fewer_wasted",
+                p_less <= alpha and sum(waste) < 0,
+                f"wasted turns/run {_mean(baseline_score.per_task_waste):.2f} -> "
+                f"{_mean(candidate.per_task_waste):.2f}, one-sided p = {p_less:.3f}",
+            )
+        )
+        tokens = paired_diffs(baseline_score.per_task_tokens, candidate.per_task_tokens)
+        p_more = sign_flip_p(tokens, "greater")
+        checks.append(
+            Check(
+                "no_cost_increase",
+                not (p_more <= alpha and sum(tokens) > 0),
+                f"tokens/task {_mean(baseline_score.per_task_tokens):,.0f} -> "
+                f"{_mean(candidate.per_task_tokens):,.0f}, one-sided p(increase) = {p_more:.3f}",
             )
         )
 
@@ -193,13 +225,28 @@ def run_gate(
 
 
 def _score(traces: list[Trace]) -> Score:
-    total = len(traces)
+    counted = [t for t in traces if t.exit_reason != "refusal"]
+    total = len(counted)
     return Score(
-        resolved=sum(t.resolved for t in traces),
+        resolved=sum(t.resolved for t in counted),
         total=total,
-        mean_tokens=sum(t.tokens for t in traces) / total if total else 0.0,
-        per_task=_passes_per_task(traces),
+        mean_tokens=sum(t.tokens for t in counted) / total if total else 0.0,
+        per_task=_passes_per_task(counted),
+        per_task_waste=_per_task_mean(counted, wasted_turns),
+        per_task_tokens=_per_task_mean(counted, lambda t: t.tokens),
+        refused=len(traces) - total,
     )
+
+
+def _per_task_mean(traces: list[Trace], metric) -> dict[str, float]:
+    by_task: dict[str, list[float]] = {}
+    for trace in traces:
+        by_task.setdefault(trace.task_id, []).append(metric(trace))
+    return {task: sum(v) / len(v) for task, v in by_task.items()}
+
+
+def _mean(values: dict[str, float]) -> float:
+    return sum(values.values()) / len(values) if values else 0.0
 
 
 def _passes_per_task(traces: list[Trace]) -> dict[str, int]:

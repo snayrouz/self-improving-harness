@@ -5,13 +5,12 @@
 
 The first harness is the baseline. Every other harness is compared with it task by task:
 for each task, the mean over repeats, then the difference from the baseline. The p-value
-is an exact two-sided sign-flip permutation test on those 12 paired differences: how often
+is a two-sided sign-flip permutation test on those paired differences (evolve/stats.py): how often
 randomly flipping the signs gives a mean difference at least as large as the real one.
 
 Needs ANTHROPIC_API_KEY. Writes runs/compare/<name>.jsonl (every run) and summary.json.
 """
 
-import itertools
 import json
 import statistics
 import sys
@@ -20,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from evolve.gate import evaluate  # noqa: E402
+from evolve.stats import sign_flip_p  # noqa: E402
 from runtime.models import AnthropicModel  # noqa: E402
 from runtime.tasks import load_split  # noqa: E402
 
@@ -35,17 +35,6 @@ def per_task_means(traces, metric) -> dict[str, float]:
     for trace in traces:
         by_task.setdefault(trace.task_id, []).append(metric(trace))
     return {task: statistics.mean(values) for task, values in by_task.items()}
-
-
-def sign_flip_p(diffs: list[float]) -> float:
-    """Exact two-sided permutation p-value for the mean of paired differences."""
-    observed = abs(statistics.mean(diffs))
-    hits = total = 0
-    for signs in itertools.product((1, -1), repeat=len(diffs)):
-        total += 1
-        if abs(statistics.mean(s * d for s, d in zip(signs, diffs, strict=True))) >= observed:
-            hits += 1
-    return hits / total
 
 
 def summarize(traces) -> dict:
