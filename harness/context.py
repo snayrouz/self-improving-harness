@@ -20,6 +20,14 @@ def build_prompt(state):
     # Seed behaviour: replay the full history every turn, with no compaction.
     messages = [{"role": "user", "content": f"Task: {state.prompt}"}]
     for step in state.history:
-        messages.append({"role": "assistant", "content": json.dumps(step.action)})
+        messages.append({"role": "assistant", "content": _what_the_model_said(step)})
         messages.append({"role": "user", "content": step.observation})
     return {"system": SYSTEM_PROMPT, "messages": messages}
+
+
+def _what_the_model_said(step):
+    # Replay the model's real words. Re-encoding a reply the harness couldn't parse as
+    # {"tool": "invalid", ...} shows the model an action it never took.
+    if isinstance(step.reply, str):
+        return step.reply or "(empty reply)"
+    return json.dumps(step.action)

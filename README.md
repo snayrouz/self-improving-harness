@@ -101,7 +101,9 @@ evolve/             the outer loop
   loop.py           diagnose -> propose -> validate -> deploy, with logs
   demo.py           offline demo
 tasks/              12 toy bug-fix tasks split into dev / val / test
-examples/patches/   the hand-written patches the demo replays
+examples/patches/   the hand-written patches the demo replays, and one written by Opus
+examples/harness_native_tools/   the seed harness using the API's native tool calling
+scripts/            compare_harnesses.py: paired comparisons with a permutation test
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how each part maps to the paper
