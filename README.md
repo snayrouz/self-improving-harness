@@ -77,9 +77,36 @@ python -m evolve.loop --agent-model claude-haiku-5-5 --optimizer-model claude-op
 targets wasted turns and a patch must lower tokens per task. `--repeats` reruns each
 task to reduce noise from stochastic models.
 
-**Results so far are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).** In short: modern
-models solve all 12 toy tasks, Opus 5.5 found a patch that halves wasted turns, and
-the gate rejected it because 8 runs were too few to see the saving through the noise.
+To compare harness versions properly, run each one on every task several times and
+pair the results task by task (exact sign-flip permutation test):
+
+```bash
+python scripts/compare_harnesses.py claude-haiku-5-5 5 \
+    baseline=harness native=examples/harness_native_tools
+```
+
+## Results so far
+
+Full write-up, mistakes included: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). With
+Claude Haiku 5.5 as the agent and Claude Opus 5.5 as the optimizer:
+
+- **The toy tasks are too easy.** The seed harness already solves all 12, so the loop
+  targets wasted turns instead.
+- **The gate threw out a good patch.** Opus found a fix that roughly halves wasted
+  turns, but 8 validation runs were too few to see it through the noise. Over 60
+  paired runs it holds up: 29 to 14 wasted turns, p = 0.047.
+- **Most of the waste was the harness's fault.** The seed asks for JSON in the reply
+  text. With native tool calling, used the standard way, wasted turns fell to 0 in 60
+  runs. With native tools but an explicit `finish` tool, cost rose 2.7x.
+- **Some "empty replies" were API refusals.** The harness now checks the stop reason
+  and ends the run instead of retrying a refused conversation.
+
+| Harness (Haiku 5.5, 60 runs each) | Solved | Wasted turns | Est. tokens/task |
+|---|---|---|---|
+| Seed (JSON in text) | 59/60 | 29 | 1,930 |
+| Seed + Opus patch | 60/60 | 14 | 1,998 |
+| Native tools, explicit `finish` | 60/60 | 126 | 5,172 |
+| Native tools, text reply means done | 60/60 | 0 | 2,195 |
 
 The optimizer reads failing traces and proposes a full replacement for one module,
 using the prompt in [`evolve/propose.py`](evolve/propose.py). Every run writes traces,
@@ -117,6 +144,13 @@ and the design decisions behind it.
   expensive only because it made the agent do the work.
 - **"Does the new code run?" is a check worth having.** A plausible patch can add a
   sensible function and never call it.
+- **A gate needs enough evidence.** Two measurements of the *same* harness, 8 runs each,
+  differed by 34%. Compare harnesses in pairs, task by task, with enough repeats and a
+  margin for luck.
+- **Read raw API responses, not just parsed actions.** What looked like a confused
+  model sending empty replies was the API refusing to respond.
+- **Follow the provider's conventions first.** Most of the waste the loop worked so
+  hard to reduce disappeared once the harness used native tool calling as intended.
 
 ## Limitations
 
@@ -126,6 +160,9 @@ and the design decisions behind it.
   agent in its workspace. They are **not** a security sandbox. Run agents that execute
   model-written code in a container.
 - The optimizer can only replace whole modules, one at a time.
+- Real-model results so far use one agent model (Haiku 5.5) and one optimizer
+  (Opus 5.5). Token counts are the harness's own estimate (about four characters per
+  token), not billed usage.
 
 ## Contributing
 
