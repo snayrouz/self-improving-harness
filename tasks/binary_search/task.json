@@ -1,0 +1,4 @@
+{
+  "prompt": "In bsearch.py, `binary_search(xs, target)` sometimes returns -1 for values that are in the list. Fix the bug.",
+  "module": "bsearch.py"
+}

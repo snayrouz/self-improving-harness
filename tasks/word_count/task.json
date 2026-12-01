@@ -1,0 +1,4 @@
+{
+  "prompt": "In words.py, `word_count(text)` returns 1 for an empty string and miscounts repeated spaces. Fix the bug.",
+  "module": "words.py"
+}

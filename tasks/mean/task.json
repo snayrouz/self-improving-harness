@@ -1,0 +1,4 @@
+{
+  "prompt": "In stats.py, `mean(xs)` crashes on an empty list; it should return 0.0 in that case. Fix the bug.",
+  "module": "stats.py"
+}

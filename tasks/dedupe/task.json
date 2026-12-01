@@ -1,0 +1,4 @@
+{
+  "prompt": "In collections_utils.py, `dedupe(items)` should remove duplicates while keeping first-seen order, but the order comes back scrambled. Fix the bug.",
+  "module": "collections_utils.py"
+}

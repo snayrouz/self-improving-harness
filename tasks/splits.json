@@ -1,0 +1,20 @@
+{
+  "dev": [
+    "sum_range",
+    "is_palindrome",
+    "mean",
+    "clamp"
+  ],
+  "val": [
+    "leap_year",
+    "dedupe",
+    "max_index",
+    "word_count"
+  ],
+  "test": [
+    "fizzbuzz",
+    "reverse_words",
+    "median",
+    "binary_search"
+  ]
+}

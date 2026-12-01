@@ -1,0 +1,4 @@
+{
+  "prompt": "In ranges.py, `sum_range(a, b)` should return the sum of integers from a to b inclusive, but it returns the wrong total. Fix the bug.",
+  "module": "ranges.py"
+}
