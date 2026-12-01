@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import time
+import urllib.error
 import urllib.request
 from typing import Protocol
 
@@ -59,8 +61,19 @@ class AnthropicModel:
                 "anthropic-version": "2023-06-01",
             },
         )
-        with urllib.request.urlopen(request, timeout=120) as response:
-            payload = json.load(response)
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    payload = json.load(response)
+                break
+            except urllib.error.HTTPError as exc:
+                # Retry rate limits and overloads; anything else is a real error.
+                if exc.code not in (429, 500, 502, 503, 529) or attempt == 3:
+                    raise
+            except urllib.error.URLError:
+                if attempt == 3:
+                    raise
+            time.sleep(2 * 2**attempt)
         return "".join(block.get("text", "") for block in payload.get("content", []))
 
     def next_action(self, prompt: dict) -> dict:
