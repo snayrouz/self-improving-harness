@@ -145,3 +145,78 @@ included in every native prompt), not billed usage.
 - **My diagnosis step misread refusals as model confusion.** The loop, and I, mistook
   an API refusal for a model habit. Reading raw API responses, not just parsed actions,
   is what caught it.
+
+## 5. Pre-registered experiment
+
+The protocol in [PROTOCOL.md](PROTOCOL.md) was committed before any of these runs. Agent:
+Haiku 5.5. Optimizer: Opus 5.5. 24 tasks (8 dev / 8 validation / 8 held-out), cost
+objective, 3 rounds, 3 runs per validation task and 5 per held-out task.
+
+```bash
+COMMON="--agent-model claude-haiku-5-5 --optimizer-model claude-opus-5-5 --objective cost \
+  --repeats 3 --test-repeats 5 --rounds 3 --workers 6"
+python -m evolve.loop $COMMON --run-name prereg-treatment
+python -m evolve.loop $COMMON --seed examples/harness_native_tools --run-name prereg-control-rerun
+```
+
+### Treatment arm: text harness
+
+Diagnosis flagged wasted turns from unparseable replies in every round. Opus proposed an
+`actions.py` patch each time. On validation (24 runs each):
+
+| Round | Wasted turns per run | One-sided p (fewer) | Tokens per task | Gate |
+|---|---|---|---|---|
+| 1 | 0.25 → 0.25 | 0.688 | 2,033 → 1,895 | rejected |
+| 2 | 0.25 → 0.17 | 0.312 | 2,033 → 1,826 | rejected |
+| 3 | 0.25 → 0.21 | 0.500 | 2,033 → 1,781 | rejected |
+
+All runs solved their task (24/24 throughout). No refusals survived a retry.
+
+**Criterion not met:** the loop accepted no change.
+
+### Control arm: native tool-calling harness
+
+Diagnosis found nothing to fix in round 1 and the loop stopped. **Criterion met:** no
+change.
+
+*Deviation from protocol:* the first control run used a diagnosis step that counted the
+native harness's normal plain-text finish as an invalid action (21 of 24 dev runs flagged,
+0.00 measured wasted turns). Opus proposed two patches and returned the file unchanged
+once; the gate rejected all three, so that run also met the criterion. The diagnosis was
+fixed (commit `8dd12fa`) and the control arm rerun; the rerun is the reported result.
+
+### Held-out evaluation
+
+Because no change was accepted, the final harness of each arm is identical to its seed.
+The held-out comparison therefore measures run-to-run noise (40 runs each):
+
+| Arm | Tokens per task | Wasted turns per run | Two-sided p (tokens) |
+|---|---|---|---|
+| Treatment, same harness twice | 2,104 vs 1,930 (−8.2%) | 0.30 vs 0.15 | 0.148 |
+| Control, same harness twice | 2,317 vs 2,191 (−5.4%) | 0.00 vs 0.00 | — |
+
+### Exploratory (not pre-registered): were the rejections right?
+
+Each rejected treatment patch was run on the held-out tasks, 5 runs per task, against
+the seed:
+
+| Patch | Wasted turns per run (seed 0.25) | One-sided p (fewer) | Tokens per task (seed 2,032) | Two-sided p |
+|---|---|---|---|---|
+| Round 1 | 0.15 | 0.25 | 1,962 | 0.52 |
+| Round 2 | 0.25 | 0.59 | 1,923 | 0.54 |
+| Round 3 | 0.18 | 0.42 | 1,903 | 0.33 |
+
+None of the patches was a detectable improvement on unseen tasks either. The gate's
+rejections were consistent with the held-out evidence.
+
+### What this experiment shows
+
+- **A gated loop's most important output can be "no".** Every candidate looked 5–12%
+  cheaper on a single measurement. The same harness measured twice varies by that much.
+  Under a pre-registered paired test, none held up, on validation or on held-out tasks.
+- **Once the harness bugs were fixed, the remaining waste was small** (about one wasted
+  turn every four runs). At this scale, 24 validation runs can't confirm a change to it.
+- **The control behaved correctly:** given a harness with nothing to fix, the loop
+  changed nothing.
+- **Limits:** easy tasks, so this tests waste, not accuracy; one agent and one optimizer;
+  estimated token counts.

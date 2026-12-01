@@ -61,7 +61,9 @@ def evolve(
     token_cap_multiplier: float = 2.0,
     objective: str = "accuracy",
     repeats: int = 1,
+    test_repeats: int | None = None,
     workers: int = 1,
+    splits: tuple[str, str, str] = ("dev", "val", "test"),
     run_name: str | None = None,
     log: Callable[[str], None] = print,
 ) -> Summary:
@@ -71,7 +73,7 @@ def evolve(
     current = run_dir / f"harness_v{version}"
     shutil.copytree(seed_dir, current, ignore=shutil.ignore_patterns("__pycache__"))
 
-    dev, val, test = (load_split(s, tasks_dir) for s in ("dev", "val", "test"))
+    dev, val, test = (load_split(s, tasks_dir) for s in splits)
     runs = {"repeats": repeats, "workers": workers}
     val_score, val_traces = evaluate(current, val, model_factory, **runs)
     # The budget is fixed from the seed so it cannot creep up round after round.
@@ -148,8 +150,11 @@ def evolve(
 
     # Held-out test split: touched only once, at the very end.
     summary.final_harness = current
-    summary.seed_test, _ = evaluate(seed_dir, test, model_factory, **runs)
-    summary.final_test, _ = evaluate(current, test, model_factory, **runs)
+    test_runs = {"repeats": test_repeats or repeats, "workers": workers}
+    summary.seed_test, seed_traces = evaluate(seed_dir, test, model_factory, **test_runs)
+    summary.final_test, final_traces = evaluate(current, test, model_factory, **test_runs)
+    _write_jsonl(run_dir / "test_seed_traces.jsonl", [t.to_dict() for t in seed_traces])
+    _write_jsonl(run_dir / "test_final_traces.jsonl", [t.to_dict() for t in final_traces])
     log(f"\nheld-out test: seed {summary.seed_test}  ->  evolved {summary.final_test}")
     log(f"run saved to {run_dir}")
     return summary
@@ -195,6 +200,8 @@ def main() -> None:
     parser.add_argument("--optimizer-model", default=None, help="default HARNESS_MODEL")
     parser.add_argument("--objective", choices=["accuracy", "cost"], default="accuracy")
     parser.add_argument("--repeats", type=int, default=1, help="runs per task, to reduce noise")
+    parser.add_argument("--test-repeats", type=int, default=None, help="runs per held-out task")
+    parser.add_argument("--seed", type=Path, default=SEED_HARNESS, help="starting harness")
     parser.add_argument("--workers", type=int, default=4, help="tasks run in parallel")
     parser.add_argument("--run-name", default=None)
     args = parser.parse_args()
@@ -206,6 +213,8 @@ def main() -> None:
         rounds=args.rounds,
         objective=args.objective,
         repeats=args.repeats,
+        test_repeats=args.test_repeats,
+        seed_dir=args.seed,
         workers=args.workers,
         run_name=args.run_name,
     )

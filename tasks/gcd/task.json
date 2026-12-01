@@ -1,0 +1,4 @@
+{
+  "prompt": "In divisors.py, `gcd(a, b)` always returns 0. Fix the bug.",
+  "module": "divisors.py"
+}

@@ -1,0 +1,4 @@
+{
+  "prompt": "In nesting.py, `flatten(items)` drops elements that aren't lists. Fix the bug.",
+  "module": "nesting.py"
+}

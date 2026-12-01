@@ -1,0 +1,4 @@
+{
+  "prompt": "In temperature.py, `to_fahrenheit(c)` returns the wrong value; 100 degrees Celsius should be 212. Fix the bug.",
+  "module": "temperature.py"
+}

@@ -62,3 +62,9 @@ def test_waste_in_resolved_runs():
 def test_clean_resolved_run_is_not_waste():
     ok = step({"tool": "read_file", "args": {"path": "a.py"}})
     assert diagnose([trace(resolved=True, diff="x", steps=[ok])], include_waste=True) == []
+
+
+def test_accepted_text_finish_is_not_waste():
+    # Native tool calling: a plain-text reply is a normal finish, not an error.
+    finish = step({"tool": "invalid", "args": {"raw": "Done."}}, "finished")
+    assert diagnose([trace(resolved=True, diff="x", steps=[finish])], include_waste=True) == []

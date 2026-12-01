@@ -1,0 +1,4 @@
+{
+  "prompt": "In vowels.py, `count_vowels(text)` ignores uppercase vowels, so 'AEIOU' returns 0. Fix the bug.",
+  "module": "vowels.py"
+}

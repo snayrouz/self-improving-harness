@@ -1,0 +1,4 @@
+{
+  "prompt": "In merging.py, `merge_sorted(a, b)` loses the leftover items of the second list. Fix the bug.",
+  "module": "merging.py"
+}

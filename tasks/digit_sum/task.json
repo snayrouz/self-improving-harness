@@ -1,0 +1,4 @@
+{
+  "prompt": "In digits.py, `digit_sum(n)` crashes on negative numbers; it should use the absolute value. Fix the bug.",
+  "module": "digits.py"
+}

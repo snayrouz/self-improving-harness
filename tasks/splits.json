@@ -3,15 +3,45 @@
     "sum_range",
     "is_palindrome",
     "mean",
-    "clamp"
+    "clamp",
+    "count_vowels",
+    "to_fahrenheit",
+    "is_prime",
+    "chunk"
   ],
   "val": [
     "leap_year",
     "dedupe",
     "max_index",
-    "word_count"
+    "word_count",
+    "title_case",
+    "running_total",
+    "second_largest",
+    "merge_sorted"
   ],
   "test": [
+    "fizzbuzz",
+    "reverse_words",
+    "median",
+    "binary_search",
+    "gcd",
+    "roman_to_int",
+    "digit_sum",
+    "flatten"
+  ],
+  "demo_dev": [
+    "sum_range",
+    "is_palindrome",
+    "mean",
+    "clamp"
+  ],
+  "demo_val": [
+    "leap_year",
+    "dedupe",
+    "max_index",
+    "word_count"
+  ],
+  "demo_test": [
     "fizzbuzz",
     "reverse_words",
     "median",

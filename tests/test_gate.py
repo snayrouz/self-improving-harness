@@ -13,7 +13,7 @@ SEED = REPO_ROOT / "harness"
 
 @pytest.fixture(scope="module")
 def val():
-    tasks = load_split("val")
+    tasks = load_split("demo_val")
     score, _ = evaluate(SEED, tasks, demo_model_factory)
     return tasks, score
 
@@ -89,7 +89,7 @@ def test_cost_objective_requires_savings(tmp_path, val):
         objective="cost",
     )
     assert not result.accepted
-    assert result.reason.startswith("cheaper")
+    assert result.reason.startswith("fewer_wasted")
 
 
 def test_repeats_and_workers(val):
